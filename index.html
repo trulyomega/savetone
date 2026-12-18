@@ -1,5 +1,6 @@
 <!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
-<title>Bananza save editor</title>
+<title>Savetone: DKB Save Editor</title>
+<link rel="icon" type="image/png" href="assets/ico/fractone.png">
 <meta name="claude:search" content="A local browser tool for opening, searching, editing and comparing Donkey Kong Bananza progress.sav files. Flags are shown by hash; you can label them, diff two saves to find which hashes changed, and save the edited file. Nothing is uploaded; the file is parsed in the page.">
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500&family=Space+Grotesk:wght@500;700&family=Lilita+One&family=Inter:wght@400;500;600&display=swap">
@@ -102,6 +103,7 @@ input[type=search]{font-family:var(--font-body);width:min(320px,100%)}
 .cp .sub{font-size:12px;color:var(--muted)}
 .cp .idx{font:12px var(--font-mono);color:var(--muted)}
 .empty{padding:30px 16px;text-align:center;color:var(--muted)}
+.empty p{margin:0 auto 10px}.empty .note{max-width:56ch;line-height:1.5}
 .toast{position:fixed;left:50%;bottom:calc(20px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);background:var(--fg);color:var(--bg);
   padding:9px 14px;border-radius:8px;font-size:13px;max-width:min(92vw,520px);z-index:20}
 .note{color:var(--muted);font-size:12.5px;max-width:80ch}
@@ -126,8 +128,8 @@ body{background:var(--bg);color:var(--fg);padding-top:0}
 .wrap{max-width:1100px;gap:0}
 .hero{position:relative;margin:0 calc(50% - 50vw);width:100vw;min-height:260px;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;
   padding:24px 16px 18px;overflow:hidden;border-bottom:4px solid var(--accent);
-  background:linear-gradient(#0000 40%,#120f08 100%),url(assets/key.jpg) center 38%/cover #000}
-.hero img{width:min(520px,86vw);height:auto;filter:drop-shadow(0 6px 14px #000c)}
+  background:linear-gradient(#0000 40%,#120f08 100%),url(assets/key4k.jpg) center 38%/cover #000}
+.hero img{width:min(600px,88vw);height:auto;filter:drop-shadow(0 6px 14px #000c)}
 .hero .tag{font:600 12px var(--font-body);letter-spacing:.14em;text-transform:uppercase;color:#fff;background:#000a;padding:4px 12px;border-radius:99px;margin-top:6px}
 .top{padding:16px 0 10px;border:0;background:none;box-shadow:none;margin:0}
 .top h1{font:400 26px/1 var(--font-display);color:var(--accent);letter-spacing:.03em;margin:0}
@@ -205,10 +207,12 @@ body{background:radial-gradient(900px 420px at 50% 0,#f3ba0018,#0000 70%),var(--
 .cp.of{grid-template-columns:2.6rem minmax(0,1fr) 5rem 5rem 6rem}.cp.of .ovval input{font-size:13px;padding:4px 8px}.ovwarn{font-size:11px;color:#ffd75a;margin:-4px 0 8px}
 .cp.loc{grid-template-columns:2.6rem minmax(0,1fr) 5.5rem 5.5rem}
 .bzico{width:44px;height:44px}.bzrow{display:flex;gap:18px;flex-wrap:wrap;margin-top:8px}.bzrow label{display:flex;align-items:center;gap:6px;cursor:pointer}.ovcard.bz{margin:0 18px 18px}
+.bulk{display:flex;flex-wrap:wrap;gap:8px 22px;align-items:center;padding:10px 16px;border-bottom:1px solid var(--line);background:var(--surface2)}
+.bulk .bg{display:flex;align-items:center;gap:6px}.bulk .bg b{font-weight:600;margin-right:2px}.bulk .bg input{width:84px}
 </style>
 
 <div class="wrap">
-  <header class="hero"><img src="assets/logo.webp" alt="Donkey Kong Bananza"><span class="tag">Save editor</span></header>
+  <header class="hero"><img src="assets/logo2.webp" alt="Donkey Kong Bananza Save Editor"></header>
   <div class="top">
     <div>
       <h1>progress.sav editor</h1>
@@ -487,6 +491,13 @@ function renderNav(){
   return nav;
 }
 function renderEdit(){
+  renderEdit0();
+  if(S&&!B&&S.name==='example-progress.sav'){
+    const ps=document.querySelectorAll('#app .main .panel');const last=ps[ps.length-1];
+    if(last)last.append(el('div',{class:'hint',text:'The built-in example save is from game version 3.2.0 without the DLC.'}));
+  }
+}
+function renderEdit0(){
   const main=el('div',{class:'main'});
   main.append(renderNav());
   if(cur==='loc'){main.append(renderLoc());$('#app').append(main);return}
@@ -768,6 +779,29 @@ function renderOV(){
 }
 
 
+/* ---------- bulk controls ---------- */
+const setCtl=(c,v)=>{if(c.type==='checkbox')c.checked=!!v;else c.value=String(v);c.dispatchEvent(new Event('change'))};
+function bulkBar(cols){
+  const bar=el('div',{class:'bulk'},el('span',{class:'sum',text:'All rows shown:'}));
+  cols.forEach(c=>{
+    const g=el('span',{class:'bg'},el('b',{text:c.name}));
+    if(c.type==='num'){
+      const i=el('input',{type:'number',value:String(c.def??0),'aria-label':c.name+' value'});
+      g.append(i,el('button',{text:'Set all',onclick:()=>{
+        const v=Number(i.value),lo=c.min??0,hi=c.max??99;
+        if(i.value.trim()===''||!Number.isFinite(v)||(!c.float&&!Number.isInteger(v))||v<lo||v>hi){toast('Use a '+(c.float?'':'whole ')+'number from '+lo+' to '+hi+'.',true);return}
+        c.fns.forEach(f=>f(v));toast('Set '+c.name+' on '+c.fns.length+' rows.')}}));
+    }else{
+      g.append(el('button',{text:'All on',onclick:()=>{c.fns.forEach(f=>f(1));toast(c.name+' on for '+c.fns.length+' rows.')}}),
+        el('button',{text:'All off',onclick:()=>{c.fns.forEach(f=>f(0));toast(c.name+' off for '+c.fns.length+' rows.')}}));
+    }
+    bar.append(g);
+  });
+  return bar;
+}
+const regBool=(col,c)=>col.fns.push(v=>setCtl(c,v));
+const regNum=(col,inp,cap)=>col.fns.push(v=>setCtl(inp,cap!=null?Math.min(v,cap):v));
+
 /* ---------- smash stats ---------- */
 const SMASH=[["bf8c4d52","db504201","c2a17de4","10b606a2","Arena","Bomb","Boom Rock"],["0b8c9e11","d9307444","928768be","64ae97f3","Arena","Crystal","Crystal"],["81e004e6","0179c145","a29548a9","ac3d5f0c","Arena","Healing","Apple"],["d84ae867","81850e91","1fdcf2c6","e58ca2d1","Arena","Ice","Ice"],["c824f994","9496853f","9db85d57","57abeb5a","Arena","Lava","Lava"],["7e5ff052","fee558f8","1cc04580","b5a123b4","Arena","Light","Glow Stone"],["ef1b27a7","eec5ddae","073f5859","6e442cdb","Arena","MoneyCheap","Gold"],["e48e626c","b0c2c79e","166a6ac2","9500f1dd","Arena","Mud","Mud"],["4f0390d4","918fe6d2","133200e2","440dcc79","Arena","Obsidian","Obsidian"],["58293a08","1c8f9d2c","65008fd2","4d51d15b","Arena","Rock","Stone"],["582d503d","605a9e14","06245fdf","eb124a40","Arena","Rocket","Liftoff Ore"],["094f5e0a","5074924d","22a5ba98","16aa40da","Arena","Rubber","Fragile Rubber"],["d92040c3","a0361b1b","cfdf3795","fcc055b3","Arena","Salt","Salt"],["18ca83db","ef5b0e71","40a701d8","457a0253","Arena","Sand","Sand"],["848fcb0c","61ef9152","6d64aae0","a8738371","Arena","Soil","Dirt"],["38007012","ec261fb5","1937d8b5","fee89bac","Arena","Thorn","Thorns"],["c086a4b4","2b3f8c58","2f92eaa3","6e6b466b","Arena","TimerBreaker","Shifty Stone"],["d044c161","a1719c28","78b03ad3","dca944d1","Arena","Tree","Wood"],["bd8ce1e3","14a1c18b","644969b0","e80b4e2d","Arena","VoxelNpc","Fractonium"],["9edda95c","664a54ff","5c77e739","a89c201c","Arena","Water","Water"],["e849f12a","2e8a6453","016cb16d","18a0b6a0","Branch","Concrete","Concrete"],["a84ccd88","b3c94f9a","929b2b65","a3213a1a","Branch","Grass","Grass"],["c11c2335","1400982a","f3853981","603f046c","Branch","Healing","Apple"],["7235a272","0a8973d3","9f48b52b","94027eee","Branch","Ice","Ice"],["291aa546","3ef7b411","0843c1e8","ccbe570e","Branch","Lava","Lava"],["04a8b37d","4c44c2eb","d415abaf","c04bab5b","Branch","Light","Glow Stone"],["e4ecaf49","a87ab37f","f3d6f1c0","6445b795","Branch","MoneyCheap","Gold"],["cb974f82","1df8f850","9c7926d8","030b4418","Branch","Obsidian","Obsidian"],["a3eb5c7f","8decae26","2a7f8e67","3fd5dff0","Branch","Recycle","Switcheroo Goo"],["d46283f4","5d2806ac","8917f7fb","83c40904","Branch","Rock","Stone"],["c60e0a1a","39d350d4","45849807","8aa4c9e4","Branch","Rocket","Liftoff Ore"],["3608cd37","44ae8f75","145f673a","7037d404","Branch","Salt","Salt"],["8b9f3f35","9bed65a9","12ebf371","fcbd1690","Branch","Sand","Sand"],["9a435a02","ccc2e029","05280596","982761cd","Branch","Snow","Snow"],["7d976785","7debbda5","8d76cc9e","e3b8040f","Branch","Soil","Dirt"],["7ee33e55","5f4f7200","0a1a6a6b","93be99df","Branch","Tree","Wood"],["ef56215c","67c45855","5eac3f54","4b9198e5","Branch","VoxelNpc","Fractonium"],["895f7dde","321e4be2","348f012b","0cf2e08e","Branch","Water","Water"],["5a749345","0d32ff77","78c03730","9a8023e1","Core","Bomb","Boom Rock"],["6c9053a2","d95cf4da","73aa1a2c","00ab6491","Core","Canvas","Passage Stone"],["4a8b0888","2941cea3","87638f28","dc53cb58","Core","Concrete","Concrete"],["32c08dd3","0dc627c7","4cfaa63a","bcad0430","Core","Crystal","Crystal"],["54c1db99","8ba79043","356f2635","8bc53c09","Core","Energy","Banandium Melon"],["45428275","42f84999","af277596","30f831e4","Core","Grass","Grass"],["7a66d70f","ee49186d","bc246205","6c1f01c9","Core","Healing","Apple"],["e2a623fb","1560e82a","dd780d37","060a95a3","Core","Ice","Ice"],["f406683c","2e185780","f7dcdd22","bd90001f","Core","Lava","Lava"],["f93efc6b","f85ffd3f","2fe7ad0a","6cff2623","Core","Light","Glow Stone"],["1bca9506","b0b853c6","3a8fb7bf","ff78084d","Core","MoneyCheap","Gold"],["dedf117b","af783380","e54a6e03","6de3f9bf","Core","NeedleConcrete","Spiked Concrete"],["fc2e419b","02d5fe2d","106c3933","4ab62ad3","Core","Obsidian","Obsidian"],["20309e3f","bd285afa","2abf3e0a","da3d67da","Core","Recycle","Switcheroo Goo"],["9f1e8bcd","11ba006d","64e047d8","253af60d","Core","Rock","Stone"],["d1f34967","66590da5","7e63dc5e","99aef789","Core","Rocket","Liftoff Ore"],["633c3c0b","c9ff8172","b55f7df0","51508647","Core","Rubber","Fragile Rubber"],["26545a30","881b7eca","d192f55d","6b12ea32","Core","Salt","Salt"],["5b8da9c2","d5ba53fd","7eb78c5f","d2d6422e","Core","Sand","Sand"],["ffa94516","ee5fe636","344522af","323c59b2","Core","Soil","Dirt"],["9e9f36d7","d4050e2b","c2c2c75a","e3badab9","Core","Thorn","Thorns"],["6c56eb93","8d21d25e","01ce6ff8","527061ea","Core","TimerBreaker","Shifty Stone"],["f7d625ae","ce5cb9a0","027270bd","d2046575","Core","Tree","Wood"],["fe4f017d","7c9e5dc8","96204364","a9110a75","Core","VoxelNpc","Fractonium"],["d6c8a64b","045ac544","661b1753","d8f228dc","Core","Water","Water"],["9183c5ac","8549e665","cdc7a195","ed3bb5ec","Desert","Bomb","Boom Rock"],["385defda","00fab79d","0eb00931","59dcc60f","Desert","Concrete","Concrete"],["fff7434a","274685de","2e26ebb7","390d8c06","Desert","Crystal","Crystal"],["9924f364","34e6b70e","65d0e76d","e0d07551","Desert","Energy","Banandium Melon"],["9d8c6e60","7df2d5c0","17b74da4","dca2e863","Desert","Grass","Grass"],["10a5860f","e658aa3d","ebc056cd","27b7e6fe","Desert","Healing","Apple"],["071057a2","95374a59","07e38e07","13ea1201","Desert","HikariskiWeak","Bright Ore"],["f3fbdcd9","8d1b831d","6a8707a2","85c4960b","Desert","Ice","Ice"],["87996115","3b96fe98","9ef0b975","01668b1a","Desert","KageskiWeak","Shade Ore"],["2a951bf4","c7e0ec0d","253920d4","ddb9ecb0","Desert","KageskiWeakMap","Shade Cloud"],["8c629f92","3eb5bd22","2aeff368","2bacd03b","Desert","Lava","Lava"],["4c35afea","d274cf0b","279dc876","68891a0c","Desert","Light","Glow Stone"],["97a83b69","5af1f8c4","24f5890f","ea79a9fd","Desert","MoneyCheap","Gold"],["5cf21d57","83358b17","92f550c5","0e136533","Desert","Obsidian","Obsidian"],["390d17e3","330a501b","7d512ac1","b096bdd6","Desert","Rock","Stone"],["ad7aacd9","621b61ac","b01a7486","f3f1f2fb","Desert","Rocket","Liftoff Ore"],["8bd82d5d","3e120886","e776e8ee","0d262095","Desert","Rubber","Fragile Rubber"],["7f80a63d","f468096a","7c48e7ca","6e2da8fe","Desert","Salt","Salt"],["b95b09d8","18e30f46","4dcf2782","81633fb2","Desert","Sand","Sand"],["23a78b0e","9e4b3eac","872bbdd3","4f23d3ab","Desert","Soil","Dirt"],["6785bdde","29fc471d","e25d5cd2","45574c7a","Desert","Thorn","Thorns"],["456d442f","87388073","df0ddf4e","0b058748","Desert","TimerBreaker","Shifty Stone"],["d704d63c","f21b3f92","8497758b","e22bb9c1","Desert","Tree","Wood"],["09df001b","47e26997","4b10c215","9e74d6e6","Desert","VoxelNpc","Fractonium"],["f6285085","0cb75446","48c670ef","bf70c59b","Desert","Water","Water"],["d6ba4672","14912f04","55348711","38f7c921","Forest","Bomb","Boom Rock"],["2406847c","d7fbcded","48a0b4c9","9fd3a9b0","Forest","Concrete","Concrete"],["1f888415","62c8e242","a4cf550c","7e674a39","Forest","Crystal","Crystal"],["cdc87b54","354fe76c","f7bf81a7","c1083cc2","Forest","Egg","Eggshell"],["023b3ec6","23abf7f1","e6562a70","120a306c","Forest","Energy","Banandium Melon"],["a318a5b7","1549f2db","581766d6","bbef3937","Forest","Grass","Grass"],["f247e40e","0e419bfe","b3d10554","c883e523","Forest","Healing","Apple"],["66a85c66","8a57f26d","8acd6f08","0caf3856","Forest","Ice","Ice"],["483c2d74","83571940","c61ecc5c","512fb81e","Forest","Lava","Lava"],["3ecefa99","ce0d26af","ba56d3e4","baa9d14a","Forest","Light","Glow Stone"],["e0b56b03","a3809de6","a8320283","1073976a","Forest","MoneyCheap","Gold"],["f74a0913","3f4a81c3","e0dad3ad","e2636ac4","Forest","Mud","Mud"],["33419ed3","5861f2b2","fc41f83c","36d15a9e","Forest","Obsidian","Obsidian"],["a06dde4b","8f5ea0b0","d6bf82f1","d6a74338","Forest","Rock","Stone"],["95f10e3e","dad94097","0319d3c0","aafa007f","Forest","Rocket","Liftoff Ore"],["863b8b04","1d6c3e6a","32c81536","770618a3","Forest","Rubber","Fragile Rubber"],["b6bccb9b","174e83b8","64a7fb7a","b3bfaa87","Forest","Salt","Salt"],["1679dd5f","0ddaa4af","d67c088d","4f18149f","Forest","Sand","Sand"],["42899eb0","826dd2bd","b0a1a8fe","b450152d","Forest","Soil","Dirt"],["a9a548c8","baa7ae69","e243c5ce","535aa08a","Forest","Thorn","Thorns"],["fa879fe6","366bb094","521a08cd","f61607aa","Forest","TimerBreaker","Shifty Stone"],["45d839e0","10e1faf5","ac5deb9d","89beaada","Forest","Tree","Wood"],["9437c0a5","e642dd74","b91fcd6d","beb6edff","Forest","VoxelNpc","Fractonium"],["7f8c827b","9f35ca0e","11c9d08a","2c882491","Forest","Water","Water"],["0340a520","be7ba201","c5eabcee","c2db7a9e","Fort","Bomb","Boom Rock"],["4aa59521","69863ca2","90a6b1b3","ac87e218","Fort","Concrete","Concrete"],["102c5345","abd1c00d","2c86aa10","1a97bac7","Fort","Grass","Grass"],["fe19b999","b0c686b6","f5b2ee01","b93b3640","Fort","Healing","Apple"],["ea3c769a","6ba60aaf","03b62bad","9672582f","Fort","Ice","Ice"],["2a5cdb7d","3fdb30ec","1df8e3f8","e121275e","Fort","Light","Glow Stone"],["5a743af5","542fa767","695b0742","6f22db3d","Fort","MoneyCheap","Gold"],["6f6364c8","c01fd0e7","251a3919","068757ca","Fort","Mud","Mud"],["007649c0","701db551","f25b70d4","6137eec1","Fort","Rock","Stone"],["d3fa89ab","c2907253","6d4c42a4","254e7bd1","Fort","Rocket","Liftoff Ore"],["7238ea3c","6c2ea51e","84fd05e9","f97d6c91","Fort","Salt","Salt"],["36c97fa3","4bec3201","cc2bcd14","61b06492","Fort","Sand","Sand"],["47e6b74f","42492f50","bbaca6a4","9ff1a1e8","Fort","Snow","Snow"],["202d241e","19b9e0e4","69a20976","39ffaa2f","Fort","Soil","Dirt"],["b8e1e70e","aa2851e2","3682615d","b1a2d2ff","Fort","Thorn","Thorns"],["e40d754c","ec101d92","951223e4","f3263ce9","Fort","TimerBreaker","Shifty Stone"],["c9af94ed","d9abb19d","75844d97","4aac835d","Fort","Tree","Wood"],["2542fd6c","aca8cc86","aa035276","862a74db","Fort","VoxelNpc","Fractonium"],["18af9459","10021d1c","47a9ac8d","55e388de","Fort","Water","Water"],["8fa538bd","74371704","ec8c2123","df46102d","Hill","Concrete","Concrete"],["cf5bdc40","b7f0ff29","705e644e","2df56302","Hill","Grass","Grass"],["44368ee4","30317905","e907a593","d245e349","Hill","Healing","Apple"],["29037cab","d5638f32","23c9dbc0","0a7064a3","Hill","Lava","Lava"],["84fb2330","8bf48b51","1b213002","e79cc788","Hill","Light","Glow Stone"],["5668b6ba","ae30060e","4b75abd5","196240d4","Hill","MoneyCheap","Gold"],["58b16a56","576d4f1b","e54aa6c1","b9950ebd","Hill","Mud","Mud"],["c941f910","21eadad6","b606859d","5a1fb843","Hill","Obsidian","Obsidian"],["781615ae","9a51ed99","6c25ab0c","327c91a6","Hill","Rock","Stone"],["838a8a3a","fa91056e","9c0b2147","29293f05","Hill","Rocket","Liftoff Ore"],["3b9d5bbe","5aa6e907","8dcf6c21","ebbf253b","Hill","Salt","Salt"],["f6c3a6af","ed0d4234","6b2bb61f","c3652924","Hill","Sand","Sand"],["6e0b9d05","c56d6a1d","307991ac","785f307f","Hill","Soil","Dirt"],["57dd4628","51ef3d69","187950e2","29b96b03","Hill","Thorn","Thorns"],["e24cdad9","21b9acdb","9caa4c0b","080aea27","Hill","TimerBreaker","Shifty Stone"],["3e62dd64","436ca0bd","69e2eaf7","b9aacfd8","Hill","Tree","Wood"],["ce3b8f6c","dc4e3093","db22cfd7","3a8f5c38","Hill","VoxelNpc","Fractonium"],["a87c3fcb","c8c8a5b3","6d581951","c636677c","Hill","Water","Water"],["a909cc71","a281b837","75bfcde1","249cee8f","Ice","Bomb","Boom Rock"],["a270af77","c414c503","208b1fc6","e20b68ff","Ice","Collapse","Crumbly Crust"],["8129f5d7","914019e3","d863e1ae","a898512a","Ice","Concrete","Concrete"],["7d79379e","53ba1081","b5af3e14","ae01c50d","Ice","Crystal","Crystal"],["cce5c072","3fcef5d9","b92c9032","87a69d4f","Ice","Energy","Banandium Melon"],["101fd9a7","a1afee78","a2b8aef1","f3136c93","Ice","FreshSnow","Fresh Snow"],["8d6c54ea","aca58743","cb05a26d","7fb2638a","Ice","Grass","Grass"],["eff7abfc","00c018f5","c06ec06c","ed062899","Ice","Healing","Apple"],["222b08a5","fb6f6ba9","60268f89","f3404bc9","Ice","Ice","Ice"],["bbc22876","3f158ef2","ce47a1f2","ece37ca5","Ice","Lava","Lava"],["026a6dde","3d294dae","f90d67d8","6ecb0c3a","Ice","Light","Glow Stone"],["35d5c59c","6659fde1","7bbefa8d","dde17892","Ice","MoneyCheap","Gold"],["9460d0fa","684d00b0","f30b6ac9","5cf5a7eb","Ice","Mud","Mud"],["2af94d55","e0ad1c56","1e137c9e","b9f43949","Ice","Obsidian","Obsidian"],["49b4605a","9b914f07","a8f03fa3","ba0fba07","Ice","Rock","Stone"],["2a94ae63","4ac86592","3149bf75","881edae9","Ice","Rocket","Liftoff Ore"],["ba5d83f0","be875e4e","93e66efe","8ca72af3","Ice","Rubber","Fragile Rubber"],["51785a8b","d9337bf9","e062d96a","68b7a9e3","Ice","Salt","Salt"],["01608fc1","1892b634","cdd10719","0ea7f47b","Ice","Sand","Sand"],["ecd65a42","db593652","85fb9ad2","25e08dde","Ice","Snow","Snow"],["a64523ea","0cc2a7c5","582d1994","f5097679","Ice","Soil","Dirt"],["d3652824","1c732e85","6e8c8266","a3ff05d4","Ice","TimerBreaker","Shifty Stone"],["167552dc","c61a9e44","ec119d8a","0eda3299","Ice","Tree","Wood"],["b89969c3","7f13328e","4258ac29","a9cb2ded","Ice","VoxelNpc","Fractonium"],["28bef744","b97b9b20","2b470a9d","4381c862","Ice","Water","Water"],["6890eaa7","8f347234","08edcdf0","48eae030","KeepOut","Bomb","Boom Rock"],["1606df71","912e613e","cfb6d59b","6952d2f6","KeepOut","Canvas","Passage Stone"],["a3b5e41d","7c6aa17d","14522ed0","b411f92f","KeepOut","Concrete","Concrete"],["272692d4","6f6c8fa2","ad360ed3","ab72c473","KeepOut","Crystal","Crystal"],["b947a861","b0fc6d67","afdabd15","37b3e63a","KeepOut","Grass","Grass"],["42e45c6b","767ce54a","e517ad65","817926e8","KeepOut","Healing","Apple"],["ff508bc8","d5d92a9c","587fd4ac","7cf3b2d7","KeepOut","Lava","Lava"],["8198d707","96d80392","664d18ea","d3ed991e","KeepOut","Light","Glow Stone"],["e327d08e","b9ced7dd","54ebe104","f403d24b","KeepOut","MoneyCheap","Gold"],["3f57b45e","a3028d49","2d634cdd","460c5c35","KeepOut","Obsidian","Obsidian"],["08d19397","2d640094","afc6cb8c","b54840c2","KeepOut","Rock","Stone"],["6a965afe","b6b10ba3","d8cb5791","2fab7214","KeepOut","Rocket","Liftoff Ore"],["6457317e","b0a1c594","bc824e00","e8ac18b5","KeepOut","Salt","Salt"],["848ce88d","10307cc5","f4874aca","b7c5863c","KeepOut","Sand","Sand"],["3245071e","e0e759e5","089bc828","0a2a7a9b","KeepOut","Tree","Wood"],["4bc7740e","16a9f20a","3cc4b2bd","46969752","KeepOut","VoxelNpc","Fractonium"],["319c5415","17134a0b","5c7ae7b2","c226d010","KeepOut","Water","Water"],["9e260761","fae068f5","0fe9f868","dafdf3b4","Lake","Bomb","Boom Rock"],["5b42654a","73c15d96","ade6330a","02b49b2a","Lake","Concrete","Concrete"],["24dc1d2d","601272e0","ff58d65e","ae7d3a8b","Lake","Crystal","Crystal"],["2b24f058","e130a055","5026a509","94b27f45","Lake","Grass","Grass"],["ad6e151a","5af666c8","ce1bea15","aac27d3c","Lake","Healing","Apple"],["77ae48df","eb62c8b9","fce5deae","7faf3fda","Lake","Ice","Ice"],["9e4f31eb","d9fe4bf2","d35508b7","d56e9b5c","Lake","Lava","Lava"],["6dd7c4a3","8629ade2","a2549fc1","ca63ad9b","Lake","Light","Glow Stone"],["580c40fa","0ab8dbf3","267783fd","0ce275c0","Lake","MoneyCheap","Gold"],["ee2ecdf8","57852270","270d9430","dc5e17f9","Lake","Mud","Mud"],["224d3137","f6c9ea20","2d66b9f8","a5b56c2e","Lake","Obsidian","Obsidian"],["159ad551","8207b570","fe2fa919","3b6ef418","Lake","Rock","Stone"],["d22b6104","83272fb8","03fff13c","6beb275f","Lake","Rocket","Liftoff Ore"],["350d6e00","b4d2a911","1ce12c6b","b6724581","Lake","Rubber","Fragile Rubber"],["357383dd","d63b6708","fe33b0f4","fed36f44","Lake","Salt","Salt"],["e6ca26b2","1ebe9c82","5dc83fd8","c40470d6","Lake","Sand","Sand"],["29e680ae","c5ec3f6c","c6f9205c","75845dca","Lake","Soil","Dirt"],["21e41529","748fe10c","ce130850","2fdc540c","Lake","TimerBreaker","Shifty Stone"],["fcf283e6","1344dbae","91ad5006","29644956","Lake","Tree","Wood"],["4e5448b0","26dd4762","348aea3d","e1d6228c","Lake","VoxelNpc","Fractonium"],["e2a8d7cb","61530460","af3cd95f","093d3c8e","Lake","Water","Water"],["ce8f8799","52ec77ff","02c1d33f","276ba3d7","Melt","Bacon","Bacon"],["9f439f92","f7678dde","21989778","aab7bdb2","Melt","Bread","Bread"],["41b98491","7e33e6b3","e991c2ca","afec541d","Melt","CheeseCollapse","Grated Cheese"],["64626e2e","ac165f3b","c8cc4477","ae8fdde2","Melt","CheeseMud","Melty Cheese"],["eec477b6","2e760bae","6ced2c32","c3abe671","Melt","CheeseRock","Cheese"],["7b534c5b","14d98eb3","1472289e","fca1b0b8","Melt","Concrete","Concrete"],["f3572994","51083243","81dfb6ff","79b57fe0","Melt","Crystal","Crystal"],["6d69fbd7","5d42a900","56cdb340","669ab361","Melt","Energy","Banandium Melon"],["45e7fffc","a6895673","f45c01c5","197a057b","Melt","Grass","Grass"],["338ac4f4","69e9b274","51ec5fbc","183d36bb","Melt","Healing","Apple"],["3f6c1624","a4a626ad","0088e4ae","4151bd19","Melt","Ice","Ice"],["913859e1","2b05acb2","e2e72ecd","dc986530","Melt","Lava","Lava"],["11ef65ff","9fc2b43e","1247ea28","0c7f585d","Melt","Lettuce","Lettuce"],["63591b77","bd94d5e9","da85c89f","933aa91e","Melt","Light","Glow Stone"],["5d934e77","f2f6bd8b","3178a16d","ded8a577","Melt","Meat","Meat"],["196913cf","1c7530d4","ef96fe65","8fadce11","Melt","MoneyCheap","Gold"],["e7214ecc","5e8a7136","2ec5a992","b68fb834","Melt","Obsidian","Obsidian"],["91f3ea15","c36feb88","209ec7d2","85f8b0b1","Melt","Potato","Potato"],["17dff2a1","7a20079c","668ae7ce","c97e445a","Melt","Rock","Stone"],["fce4dbe6","6de5b778","4683b818","8bdfdd62","Melt","Rocket","Liftoff Ore"],["4e66960c","b534977a","d89f5c85","ab56f1f5","Melt","Rubber","Fragile Rubber"],["e5b87b44","f3b7ec69","554b9484","47e4c831","Melt","Salt","Salt"],["5260b670","c8216746","a9ee00fe","2ea1a03d","Melt","Sand","Sand"],["4060637c","700502e7","e6fe5722","6d7aff49","Melt","Slug","Muck"],["4203ca87","ab5f3933","0d28d5fa","a8ae4ecd","Melt","Soil","Dirt"],["0a0e7248","bdc53fb1","fb90551f","38b1eea0","Melt","TimerBreaker","Shifty Stone"],["8b6ff69e","dc8b41af","97c9daf7","89fe6300","Melt","Tomato","Tomato"],["6e558d0d","6a434138","6343ad4e","e4945e8d","Melt","TomatoMud","Ketchup"],["cc31523e","0af7c3f1","e576e0fb","65c451cc","Melt","Tree","Wood"],["914bda36","5057dc8b","f3dac8fd","3e9088ad","Melt","VoxelNpc","Fractonium"],["c6b45f0e","c22b3528","d6e8faf2","9be82eee","Melt","Water","Water"],["4006b820","aaf5d37d","40b5582c","df507643","Race","Bomb","Boom Rock"],["1ad3eb49","9cd6b635","3539a82c","d2cd5196","Race","Concrete","Concrete"],["31f48b3b","7355dff1","90b374a1","3627e708","Race","Crystal","Crystal"],["e99282f7","2b8336f0","2ba026c8","330ed634","Race","Grass","Grass"],["7652400e","9d34318d","2b934ad9","94f09c2f","Race","Healing","Apple"],["ad2b794b","4cfad8cd","976f7191","a65cba55","Race","Ice","Ice"],["f529079b","dcbe9162","5ad3cf05","fbb94501","Race","Lava","Lava"],["fb352697","9f2bce24","6e4f6238","cb11479e","Race","Light","Glow Stone"],["46586a90","cab198b8","65bf37ff","be11aa34","Race","MoneyCheap","Gold"],["aeac69b1","00f2f033","ae29f234","ebd1beed","Race","Mud","Mud"],["c2aa469e","d8aea90b","b76c43e9","5886dc61","Race","Obsidian","Obsidian"],["ef19a8ea","271c5b1b","a3f5965f","2f0a09ea","Race","Rock","Stone"],["69752601","eb635ee9","43c1ce14","a5019028","Race","Rocket","Liftoff Ore"],["b7391525","698d65b3","083ed3ec","c36a6fa5","Race","Salt","Salt"],["a6860482","d34979db","52939d0c","55a8906a","Race","Sand","Sand"],["f8473b7f","da6de0d9","242f8f0f","fb6412d2","Race","Soil","Dirt"],["0639cf63","45c28be9","0d22539c","3d059e1d","Race","Tree","Wood"],["76eec043","5247d3dd","57e613d4","cf281820","Race","VoxelNpc","Fractonium"],["30e2207f","9ff8995e","846a3cd3","ce336de3","Race","Water","Water"],["6244edc5","c91f7084","34846c21","0d38dde9","Resort","Bomb","Boom Rock"],["20216c62","c72360c0","b42f08dd","fd9f6aa9","Resort","Concrete","Concrete"],["e3153cb5","92aa85dc","e6031204","ce3ad3a8","Resort","Crystal","Crystal"],["9bdf963d","db7cc78e","eaf4bdc7","2e47d57a","Resort","Grass","Grass"],["9e330bf3","78502530","1f93f068","da8c54cc","Resort","Healing","Apple"],["14293c61","571c3e26","c4f853a3","bea8da35","Resort","Ice","Ice"],["39af29f4","bd929a0c","e188f127","69033a7c","Resort","Lava","Lava"],["16c60949","f4c02a87","ad024436","ee9854d3","Resort","Light","Glow Stone"],["5b719fb3","f570c7a0","503a6160","b0343118","Resort","MoneyCheap","Gold"],["61ef5385","d611d62e","7a507e71","df8cc865","Resort","Obsidian","Obsidian"],["b3af7afa","3766b271","1403dd06","6ca1b714","Resort","Orange","Orange"],["8c0b6d80","99fe1853","44c5f0f8","1cf45659","Resort","Pear","Pear"],["9294258c","e4e87cc8","b8f7d29c","ff72cc04","Resort","Rock","Stone"],["a8106f02","8ea7b66c","93c60096","002d1da4","Resort","Rocket","Liftoff Ore"],["6e3d340c","c0ad5f02","3666e96c","af9511f4","Resort","Salt","Salt"],["02633b66","27ca410e","8ed1913c","6af17f48","Resort","Sand","Sand"],["3ad9a42b","d63f06fb","eecfb007","d76a8952","Resort","Soil","Dirt"],["88806e62","352a2a4c","defd515d","240a89e6","Resort","Strawberry","Strawberry"],["12b6a91e","bea2aa1e","79aff229","1fbc12d8","Resort","TimerBreaker","Shifty Stone"],["2eca7ea1","50dc39c0","f8072b13","babdf0f8","Resort","Tree","Wood"],["d52d8f68","7c602e03","cc1f4545","420c9c55","Resort","VoxelNpc","Fractonium"],["19f720fe","40e8ea1c","1ecce0e4","cd8bc68d","Resort","Water","Water"],["43991e2c","cf63380e","4b245f40","d1dc0350","Resort","WatermelonGreen","Green Melon Rind"],["5f390198","e2d9351e","5caff3ad","4220bea3","Resort","WatermelonRed","Melon"],["22986f71","a95bc098","508955f8","3e2c8bb1","Resort","WatermelonWhite","White Melon Rind"],["cfc933c4","fff6e04f","152809b7","7b20e69e","Sound","Bomb","Boom Rock"],["61d79f7f","d6f89b0d","38cab448","8d3fa8fa","Sound","Concrete","Concrete"],["85abcd36","b241fbc7","f6d166b3","1ce1f095","Sound","Grass","Grass"],["2d5b6a45","a1bea624","4de0e839","0bfccdd2","Sound","Healing","Apple"],["ed61cf1a","fb8347f3","b3c3bdb5","1f06fd5c","Sound","Ice","Ice"],["7df0b26f","49601529","e20a47a4","69563c4b","Sound","Lava","Lava"],["bd7cce8d","b44963d0","a5e478da","bd9e578c","Sound","Light","Glow Stone"],["a939f0c8","ee297347","bce525a0","97a66b74","Sound","MoneyCheap","Gold"],["d3413698","c807af9b","dfd9910f","c30e382b","Sound","Obsidian","Obsidian"],["10997b23","ccd72050","8f98e47d","8247fac1","Sound","Rock","Stone"],["985898bf","34e5d9e0","fa3a990f","b8afd75d","Sound","Rocket","Liftoff Ore"],["0596d5c9","9f834fb7","012a9b68","f557063e","Sound","Rubber","Fragile Rubber"],["794946ac","4d9f19a3","886afd73","33d00ba0","Sound","Salt","Salt"],["7d71af29","dba6f89b","494a5993","8061289a","Sound","Sand","Sand"],["ff6f0d97","76783d40","9b6e5418","04f71088","Sound","Snow","Snow"],["cc1976f2","fce95d26","e5ce8479","7d25a157","Sound","Soil","Dirt"],["8f55817f","7e315366","173219d6","dc3dcc53","Sound","Tree","Wood"],["465db6f7","3357eb58","73b21aa9","9649fc2e","Sound","VoxelNpc","Fractonium"],["ee903a2d","ddc181ba","16a989b5","c01c71c4","Sound","Water","Water"],["433f6d23","ade61d89","09ba4a4d","0c3aa3cb","Storm","Bomb","Boom Rock"],["c88a1f5f","b59d92bc","25e3bd36","3ab2b637","Storm","Concrete","Concrete"],["67389f38","fecb623a","e7ac63b7","91b1d42b","Storm","Crystal","Crystal"],["74f4203f","8679a4b3","2ccc132d","6650dacb","Storm","Energy","Banandium Melon"],["5a68a865","d08dec5f","e31747cd","ae1913fa","Storm","Grass","Grass"],["92c020a7","38096dfe","eb6f0b99","c6acbded","Storm","Healing","Apple"],["3ef133e9","4d7d19c2","ec404f40","1eb06dbc","Storm","Ice","Ice"],["569bcc84","ca076ba5","e14d2b44","1a485cea","Storm","Lava","Lava"],["6cd9946d","45412079","053862ec","7f05d96a","Storm","Light","Glow Stone"],["ac212cb3","9cf190c0","d4952148","fa1dd0a2","Storm","MoneyCheap","Gold"],["cd9a40ea","3513879d","be9cda63","62e1a9b1","Storm","Mud","Mud"],["a04f18b2","56fd3566","1ca804de","b60bc106","Storm","Obsidian","Obsidian"],["348b596a","912e5771","406d9227","78336497","Storm","Rock","Stone"],["3df76913","ec6e04b5","d6fa3bd1","7c90283a","Storm","Rocket","Liftoff Ore"],["2861585d","8ae0de6e","167c3d88","1395b9f7","Storm","Rubber","Fragile Rubber"],["f098f7e1","c4ceec6b","b1dc488f","b8fa6b43","Storm","Salt","Salt"],["e4815e94","a5cfa477","065febd2","d474bd9f","Storm","Sand","Sand"],["95945940","4c6748df","99c33ee7","8a8e3d5d","Storm","Soil","Dirt"],["03d55580","284c6299","148e299f","5b1dbdcd","Storm","TimerBreaker","Shifty Stone"],["b689fd99","d57ee690","b2fdaaa1","6ce27448","Storm","Tree","Wood"],["fbbfd5f8","62845591","167da6de","0e5ed668","Storm","VoxelNpc","Fractonium"],["c33abb82","46941d89","3c6c9dc3","5ec52e7f","Storm","Water","Water"],["186b3790","a7b4698e","a12af481","6051e93b","Under","Collapse","Crumbly Crust"],["2368b76d","db44c346","281557bb","46b74e00","Under","Concrete","Concrete"],["56bbe696","c955fa7e","94657661","dea81cf4","Under","Crystal","Crystal"],["9791eaa9","944db597","34600407","429a9ce2","Under","Grass","Grass"],["9348f2f0","95661de7","d0eec070","ec1bd0d7","Under","Healing","Apple"],["a2055cdc","9d2c3eac","4bfaec51","1c057357","Under","Ice","Ice"],["c4c3c8e6","e0fa5569","7a7a00c5","2c9fa1ec","Under","Lava","Lava"],["e1e9a8f0","6487d8ae","5684463c","4d15935f","Under","Light","Glow Stone"],["95decb53","8b886a9e","d062f6c0","5f0db355","Under","MoneyCheap","Gold"],["32d48384","581ca1ea","3881cb06","3760a34a","Under","Obsidian","Obsidian"],["7440fec7","e580c6eb","92f1fc48","3285a419","Under","Rock","Stone"],["608ba522","b0a27fa3","a9ec05c9","f923658f","Under","Rocket","Liftoff Ore"],["b296bea7","a714f256","61bb4e9f","c95ae2f5","Under","Rubber","Fragile Rubber"],["764bcc6d","8f2861a3","a040c718","d6838763","Under","Salt","Salt"],["6a9c8c6f","6d3b9cf7","dd8489ff","10cb0836","Under","Sand","Sand"],["df03bde3","77eef2ec","016e5d6e","e9a95a49","Under","Soil","Dirt"],["52a7d539","5150e5f1","a015e74f","4f91edb7","Under","Thorn","Thorns"],["b98a39d7","7d2e3531","ea5aa7a1","9a697aab","Under","TimerBreaker","Shifty Stone"],["de6259d9","55ef69d8","91bfb1f4","c6c01075","Under","Tree","Wood"],["5afce333","e2543272","9064cd37","75403bd7","Under","VoxelNpc","Fractonium"],["1d492e5e","7d2a4ce1","d5f756ef","3e3b3097","Under","Water","Water"],["a22c8c6f","313cab3d","09b3ab60","8cf0598e","Wild","Bomb","Boom Rock"],["801fb2bb","ec98976e","cd07efaa","4df50b0f","Wild","Concrete","Concrete"],["17c54967","59e9f3ec","452707a0","59cb601c","Wild","Crystal","Crystal"],["28593287","5b2828d5","c6a3aa2a","048732e5","Wild","Grass","Grass"],["d6f3255d","61231027","2ac3faf1","6fc0dab4","Wild","Healing","Apple"],["38dd8500","da417df0","339591d4","81e9e00d","Wild","Ice","Ice"],["7ed0c18e","72dccc19","c452ecbc","a4c517f1","Wild","Lava","Lava"],["30ef09d1","d5a81d09","a663bf55","ea22b8d6","Wild","Light","Glow Stone"],["e4a7ad13","f7966448","3edbd39e","25902842","Wild","MoneyCheap","Gold"],["1ecdf47e","ca8df13b","9eb474f3","13532ffb","Wild","Mud","Mud"],["5a84346e","c835e0b0","ed50a69b","dff88eb8","Wild","Obsidian","Obsidian"],["1437e33f","b3ef2bcc","3ec9caa1","97be7425","Wild","Rock","Stone"],["2ad62c9b","c2fa4160","3ec4dfb1","305d7bd8","Wild","Rocket","Liftoff Ore"],["26a8f18b","7ea2d148","23613c8d","a4a5aa30","Wild","Rubber","Fragile Rubber"],["a34a1049","897e21ec","8a3db2e0","1fd5c01e","Wild","Salt","Salt"],["ae439b63","0f826164","068f3976","f910133e","Wild","Sand","Sand"],["45b56546","3736d4df","4551314a","5ac21414","Wild","Soil","Dirt"],["548515ca","da4aaa20","a236e037","7a650f35","Wild","TimerBreaker","Shifty Stone"],["637c12ff","d0a8d8d8","01bf4141","f8b9ea31","Wild","Tree","Wood"],["239c90c0","4bcf8f57","7cb15214","5a901e40","Wild","VoxelNpc","Fractonium"],["43052ba2","82c98144","ae4db30e","c2cadb76","Wild","Water","Water"]];
 let smOnly=true,smL='all',smQ='';
@@ -780,8 +814,11 @@ function renderSM(){
   const q=el('input',{type:'search',placeholder:'Search material',value:smQ});q.oninput=()=>{smQ=q.value;draw()};
   panel.append(el('div',{class:'tools'},el('label',{},'Layer ',sel),q,el('label',{for:'smo'},c,' Only with progress'),el('span',{class:'sum',text:'Volume is capped at 100000. PopUp and Prize are reward levels, and -1 means not reached.'})));
   panel.append(el('div',{class:'cp head sm'},el('span',{text:'#'}),el('span',{text:'Layer · material'}),el('span',{text:'Volume'}),el('span',{text:'PopUp lvl'}),el('span',{text:'Prize lvl'})));
+  const smCols=[{name:'Volume',type:'num',min:0,max:100000,float:true,fns:[]},{name:'PopUp lvl',type:'num',min:-1,max:99,def:-1,fns:[]},{name:'Prize lvl',type:'num',min:-1,max:99,def:-1,fns:[]}];
+  panel.append(bulkBar(smCols));
   const host=el('div');panel.append(host);
   function draw(){
+    smCols.forEach(c=>c.fns.length=0);
     host.replaceChildren();let n=0;const s=smQ.toLowerCase();
     SMASH.forEach((r,i)=>{
       const v=by.get(r[1]),p=by.get(r[2]),z=by.get(r[3]);if(!v||!p||!z)return;
@@ -790,7 +827,7 @@ function renderSM(){
       const vol=new DataView(new ArrayBuffer(4));vol.setUint32(0,v.v,true);
       if(smOnly&&!(vol.getFloat32(0,true)>0)&&!isMod(v))return;
       const row=el('div',{class:'cp sm'},el('span',{class:'idx',text:String(i)}),el('span',{},r[6],el('div',{class:'sub',text:(INGAME[r[4]]||r[4])+' · '+r[5]})));
-      for(const e of [v,p,z]){const cell=el('div',{class:'ovval'});buildEditor(e,cell,row,()=>{row.classList.toggle('mod',[v,p,z].some(isMod));updateChips()});row.append(cell)}
+      [v,p,z].forEach((e,k)=>{const cell=el('div',{class:'ovval'});buildEditor(e,cell,row,()=>{row.classList.toggle('mod',[v,p,z].some(isMod));updateChips()});row.append(cell);const ip=cell.querySelector('input');if(ip)regNum(smCols[k],ip)});
       row.classList.toggle('mod',[v,p,z].some(isMod));host.append(row);n++;
     });
     if(!n)host.append(el('div',{class:'empty',text:'No rows match.'}));
@@ -810,16 +847,19 @@ function renderFos(){
   panel.append(el('div',{class:'cp head fos'},el('span',{text:'#'}),el('span',{text:'Fossil'}),el('span',{text:'Got'}),el('span',{text:'Have'}),el('span',{text:'Flag'})));
   const n=cnt(got);
   const dv=e=>bdv(e);
+  const fCols=[{name:'Got',type:'num',min:0,max:999999,fns:[]},{name:'Have',type:'num',min:0,max:999999,fns:[]}];
+  if(flag)fCols.push({name:'Flag',type:'bool',fns:[]});
+  panel.append(bulkBar(fCols));
   for(let i=0;i<n;i++){
     const row=el('div',{class:'cp fos'},el('span',{class:'idx',text:String(i)}),(FOSSILS[i]?el('span',{},FOSSILS[i][2],el('div',{class:'sub',text:(INGAME[FOSSILS[i][0]]||FOSSILS[i][0])+' · '+FOSSILS[i][1]})):el('span',{class:'sub',text:'slot '+i+' (no fossil, probably unused)'})));
     const upd=()=>row.classList.toggle('mod',[got,have,flag].some(e=>e&&isMod(e)));
-    for(const e of [got,have]){
+    [got,have].forEach((e,k)=>{
       const inp=el('input',{type:'number',value:String(dv(e).getInt32(4+4*i,true)),'aria-label':'count'});
       inp.onchange=()=>{const x=Number(inp.value);if(!Number.isInteger(x)||x<0||x>999999){toast('Use a whole number from 0 to 999999.',true);inp.value=String(dv(e).getInt32(4+4*i,true));return}
         const t=e.v.slice();new DataView(t.buffer,t.byteOffset).setInt32(4+4*i,x,true);e.v=t;upd();updateChips()};
-      row.append(el('div',{class:'ovval'},inp));
-    }
-    if(flag){const c=el('input',{type:'checkbox',class:'tgl',checked:!!bitGet(flag,i)});c.onchange=()=>{const t=flag.v.slice();bitSet({v:t},i,c.checked);flag.v=t;upd();updateChips()};row.append(c)}
+      row.append(el('div',{class:'ovval'},inp));regNum(fCols[k],inp);
+    });
+    if(flag){const c=el('input',{type:'checkbox',class:'tgl',checked:!!bitGet(flag,i)});c.onchange=()=>{const t=flag.v.slice();bitSet({v:t},i,c.checked);flag.v=t;upd();updateChips()};row.append(c);regBool(fCols[2],c)}
     upd();panel.append(row);
   }
   return panel;
@@ -840,22 +880,27 @@ function renderOF(){
   secs.forEach(([t,i])=>seg.append(el('button',{class:ofI===i?'primary':'',text:t,onclick:()=>{ofI=i;render()}})));
   panel.append(seg);
   panel.append(el('div',{class:'hint',text:'Names come from a community list in game order, so the slot order may not be correct. Slot 0 of each list is the default item. Owned is the IsGet flag and Seen is the IsRead flag.'}));
-  const getBit=(e,i)=>bitGet(e,i);
+  const inl=e=>typeof e.v==='number';
+  const getB=(e,i)=>inl(e)?!!e.v:!!bitGet(e,i);
   function rows(names,get,read,lvl){
-    const upd=[];
+    const cols=[{name:'Owned',type:'bool',fns:[]},{name:'Seen',type:'bool',fns:[]}];
+    if(lvl)cols.push({name:'Level',type:'num',min:0,max:99,fns:[]});
+    panel.append(bulkBar(cols.filter((c,k)=>k===0||(k===1&&read)||k===2)));
     panel.append(el('div',{class:'cp head of'},el('span',{text:'#'}),el('span',{text:'Item'}),el('span',{text:'Owned'}),el('span',{text:'Seen'}),el('span',{text:lvl?'Level':''})));
     names.forEach((nm,i)=>{
-      const row=el('div',{class:'cp of'},el('span',{class:'idx',text:String(i)}),el('span',{text:nm}));
-      const u=()=>row.classList.toggle('mod',[get,read,lvl].some(e=>e&&((e.kind&&isMod(e))||false)));
-      for(const e of [get,read]){
-        if(!e){row.append(el('span'));continue}
-        const c=el('input',{type:'checkbox',class:'tgl',checked:!!bitGet(e,i),'aria-label':nm});
-        c.onchange=()=>{const t=e.v.slice();bitSet({v:t},i,c.checked);e.v=t;u();updateChips()};row.append(c);
-      }
-      if(lvl){const inp=el('input',{type:'number',value:String(bdv(lvl).getInt32(4+4*i,true))});
+      const row=el('div',{class:'cp of'},el('span',{class:'idx',text:names.length>1?String(i):'-'}),el('span',{text:nm}));
+      const all=[get,read,lvl].filter(Boolean);
+      const u=()=>row.classList.toggle('mod',all.some(isMod));
+      [get,read].forEach((e,k)=>{
+        if(!e){row.append(el('span'));return}
+        const c=el('input',{type:'checkbox',class:'tgl',checked:getB(e,i),'aria-label':nm});
+        c.onchange=()=>{if(inl(e))e.v=c.checked?1:0;else{const t=e.v.slice();bitSet({v:t},i,c.checked);e.v=t}u();updateChips()};
+        row.append(c);regBool(cols[k],c);
+      });
+      if(lvl&&i<cnt(lvl)){const inp=el('input',{type:'number',value:String(bdv(lvl).getInt32(4+4*i,true))});
         inp.onchange=()=>{const x=Number(inp.value);if(!Number.isInteger(x)||x<0||x>99){toast('Use a whole number from 0 to 99.',true);inp.value=String(bdv(lvl).getInt32(4+4*i,true));return}
           const t=lvl.v.slice();new DataView(t.buffer,t.byteOffset).setInt32(4+4*i,x,true);lvl.v=t;u();updateChips()};
-        row.append(el('div',{class:'ovval'},inp))}else row.append(el('span'));
+        row.append(el('div',{class:'ovval'},inp));regNum(cols[2],inp)}else row.append(el('span'));
       u();panel.append(row);
     });
   }
@@ -866,14 +911,23 @@ function renderOF(){
     const G=g('3fd8ed64');
     if(!G)panel.append(el('div',{class:'empty',text:'Not in this save.'}));
     else{panel.append(el('div',{class:'hint',text:'36 outfit slots, numbered because the order is not known.'}));
-      rows(Array.from({length:cnt(G)},(_,i)=>'Outfit slot '+i),G,null,null)}
+      rows(Array.from({length:cnt(G)},(_,i)=>'Outfit slot '+i),G,g('46effa45'),null);
+      const LV=g('a7d0c560');
+      if(LV){
+        panel.append(el('div',{class:'hint',text:'The save also has '+cnt(LV)+' outfit levels, one per outfit. They are not matched to the 36 slots above.'}));
+        const lc={name:'Level',type:'num',min:0,max:99,fns:[]};panel.append(bulkBar([lc]));
+        for(let i=0;i<cnt(LV);i++){
+          const row=el('div',{class:'cp of'},el('span',{class:'idx',text:String(i)}),el('span',{text:'Outfit level '+i}),el('span'),el('span'),el('span'));
+          const inp=el('input',{type:'number',value:String(bdv(LV).getInt32(4+4*i,true))});
+          inp.onchange=()=>{const x=Number(inp.value);if(!Number.isInteger(x)||x<0||x>99){toast('Use a whole number from 0 to 99.',true);inp.value=String(bdv(LV).getInt32(4+4*i,true));return}
+            const t=LV.v.slice();new DataView(t.buffer,t.byteOffset).setInt32(4+4*i,x,true);LV.v=t;row.classList.toggle('mod',isMod(LV));updateChips()};
+          row.append(el('div',{class:'ovval'},inp));regNum(lc,inp);panel.append(row);
+        }
+      }}
   }else{
-    const G=g('4f1b21d1'),R=g('0603ce26');
+    const G=g('4f1b21d1');
     if(!G)panel.append(el('div',{class:'empty',text:'Not in this save.'}));
-    else{
-      for(const [nm,e] of [['Mining Helmet owned',G],['Mining Helmet seen',R]]){
-        if(!e)continue;const row=el('div',{class:'cp of'},el('span',{class:'idx',text:'-'}),el('span',{text:nm}));
-        const c=el('input',{type:'checkbox',class:'tgl',checked:!!e.v});c.onchange=()=>{e.v=c.checked?1:0;row.classList.toggle('mod',isMod(e));updateChips()};row.append(c);panel.append(row)}}
+    else rows(['Mining Helmet'],G,g('0603ce26'),null);
   }
   return panel;
 }
@@ -885,14 +939,18 @@ function renderSkill(){
   const L=g('511eb0de'),SP=g('7e888640');
   const panel=el('div',{class:'panel'});
   if(!L){panel.append(el('div',{class:'empty',text:'No skill levels in this save.'}));return panel}
-  panel.append(el('div',{class:'hint',text:'The save has 42 skill level slots. Slots 37 to 41 have no known skill.'}));
+  panel.append(el('div',{class:'hint',text:'The save has 42 skill level slots. Slots 37 to 41 have no known skill. Do not raise the Elephant upgrades past their limit, because it crashes the game: Trunk Room goes up to level 1, and Stronger Lungs Lv +1 and Better Inhaling Lv +1 go up to level 2.'}));
   panel.append(el('div',{class:'cp head of'},el('span',{text:'#'}),el('span',{text:'Skill'}),el('span',{text:''}),el('span',{text:''}),el('span',{text:'Level'})));
   const n=cnt(L);
+  const skCol={name:'Level',type:'num',min:0,max:99,fns:[]};
+  panel.append(bulkBar([skCol]));
+  const SKLIM={27:1,28:2,29:2};
   for(let i=0;i<n;i++){
     const sk=SKILLS[i];
-    const row=el('div',{class:'cp of'},el('span',{class:'idx',text:String(i)}),el('span',{},sk?sk[1]:'Slot '+i+' (unknown)',sk?el('div',{class:'sub',text:sk[0]}):null),el('span'),el('span'));
-    const inp=el('input',{type:'number',value:String(bdv(L).getInt32(4+4*i,true))});
-    inp.onchange=()=>{const x=Number(inp.value);if(!Number.isInteger(x)||x<0||x>99){toast('Use a whole number from 0 to 99.',true);inp.value=String(bdv(L).getInt32(4+4*i,true));return}
+    const row=el('div',{class:'cp of'},el('span',{class:'idx',text:String(i)}),el('span',{},sk?sk[1]:'Slot '+i+' (unknown)',sk?el('div',{class:'sub',text:sk[0]+(SKLIM[i]?' · max level '+SKLIM[i]:'')}):null),el('span'),el('span'));
+    const lim=SKLIM[i]!=null?SKLIM[i]:99;
+    const inp=el('input',{type:'number',min:'0',max:String(lim),value:String(bdv(L).getInt32(4+4*i,true))});regNum(skCol,inp,lim);
+    inp.onchange=()=>{const x=Number(inp.value);if(!Number.isInteger(x)||x<0||x>lim){toast(SKLIM[i]!=null?'This skill goes up to level '+lim+'. Going past it crashes the game.':'Use a whole number from 0 to 99.',true);inp.value=String(bdv(L).getInt32(4+4*i,true));return}
       const t=L.v.slice();new DataView(t.buffer,t.byteOffset).setInt32(4+4*i,x,true);L.v=t;row.classList.toggle('mod',isMod(L));updateChips()};
     row.append(el('div',{class:'ovval'},inp));row.classList.toggle('mod',false);
     panel.append(row);
@@ -907,12 +965,13 @@ function renderDemos(){
   const by=new Map();S.tables[0].forEach(e=>by.set(hex(e.h),e));
   const panel=el('div',{class:'panel'});
   panel.append(el('div',{class:'hint',text:'Cutscene flags. Each one is set once the cutscene has played. Names are the tidied internal names, listed alphabetically.'}));
+  const dCol={name:'Played',type:'bool',fns:[]};panel.append(bulkBar([dCol]));
   panel.append(el('div',{class:'cp head loc'},el('span',{text:'#'}),el('span',{text:'Cutscene'}),el('span',{text:'Played'}),el('span')));
   DEMOS.forEach((r,i)=>{
     const e=by.get(r[1]);if(!e)return;
     const row=el('div',{class:'cp loc'},el('span',{class:'idx',text:String(i)}),el('span',{},r[0],el('div',{class:'sub',text:r[2]})));
     const u=()=>row.classList.toggle('mod',isMod(e));
-    const c=el('input',{type:'checkbox',class:'tgl',checked:!!e.v,'aria-label':r[0]});c.onchange=()=>{e.v=c.checked?1:0;u();updateChips()};
+    const c=el('input',{type:'checkbox',class:'tgl',checked:!!e.v,'aria-label':r[0]});c.onchange=()=>{e.v=c.checked?1:0;u();updateChips()};regBool(dCol,c);
     row.append(c,el('span'));u();panel.append(row);
   });
   return panel;
@@ -930,10 +989,13 @@ function renderMus(){
   const tools=el('div',{class:'tools'});
   const q=el('input',{type:'search',placeholder:'Search tracks',value:musQ});q.oninput=()=>{musQ=q.value;draw()};
   const lbl=el('label',{});const cb=el('input',{type:'checkbox',checked:musUnp});cb.onchange=()=>{musUnp=cb.checked;draw()};lbl.append(cb,' Only unplayed');
-  const all=el('button',{text:'Mark all played',onclick:()=>{const t=P.v.slice();for(let i=0;i<Math.min(110,cnt(P));i++)bitSet({v:t},i,true);P.v=t;updateChips();draw()}});
-  tools.append(q,lbl,all);panel.append(tools);
+  tools.append(q,lbl);panel.append(tools);
+  const mcols=[['Played',P],['Got',G],['New',N]].filter(x=>x[1]).map(x=>({name:x[0],e:x[1],type:'bool',fns:[]}));
+  panel.append(bulkBar(mcols));
+  const colOf=new Map(mcols.map(c=>[c.e,c]));
   const list=el('div');panel.append(list);
   function draw(){
+    mcols.forEach(c=>c.fns.length=0);
     list.textContent='';
     list.append(el('div',{class:'cp head of'},el('span',{text:'#'}),el('span',{text:'Track'}),el('span',{text:'Played'}),el('span',{text:'Got'}),el('span',{text:'New'})));
     const n=Math.min(cnt(P),MUSIC.length);
@@ -946,7 +1008,7 @@ function renderMus(){
       for(const e of [P,G,N]){
         if(!e){row.append(el('span'));continue}
         const c=el('input',{type:'checkbox',class:'tgl',checked:!!bitGet(e,i),'aria-label':nm});
-        c.onchange=()=>{const t=e.v.slice();bitSet({v:t},i,c.checked);e.v=t;u();updateChips()};row.append(c);
+        c.onchange=()=>{const t=e.v.slice();bitSet({v:t},i,c.checked);e.v=t;u();updateChips()};row.append(c);regBool(colOf.get(e),c);
       }
       u();list.append(row);
     }
@@ -963,14 +1025,14 @@ const LOC={"cp":[["Melody Tunnel","Sound","b118a519","CheckPointTmp"],["Orangu-H
   LOC.cp.forEach(r=>add(r[2],r[0]+' ('+r[1]+')'));
   LOC.gw.forEach(r=>{add(r[2],r[0]+' IsOpen');add(r[3],r[0]+' IsTalkedPauline')});
   SMASH.forEach(r=>{const n=r[4]+'_'+r[5];add(r[1],n+' Volume');add(r[2],n+' PopUpLevel');add(r[3],n+' PrizeLevel')});
-  [['bda95ef3','Layer IsOpen'],['2de7ee48','Layer IsClear'],['cdc9ccff','Layer IsNext'],['d6457753','IsOpenElevator'],
+  [['bda95ef3','Layer IsOpen'],['2de7ee48','Layer IsClear'],['cdc9ccff','Layer IsNext'],['d6457753','IsOpenElevator'],['f5d8fef1','Layer flag (name unknown)'],
    ['98aeeb55','Checkpoint IsOpen'],['e0fc8d6c','Checkpoint IsClear'],
    ['5b6b0d30','Music IsPlayed'],['5bb31fd9','Music IsGot'],['e6991939','Music IsNew'],
    ['3fabe1d4','Fossil Got'],['730c2d15','Fossil Have'],['c3f31555','Fossil Flag'],
    ['81cb8566','Neckwear IsGet'],['3aab55de','Neckwear IsRead'],['eb2c2fca','Neckwear Level'],
    ['ff8fc539','Fur IsGet'],['b1052286','Fur IsRead'],
    ['75df8a4d','Britches IsGet'],['20811041','Britches IsRead'],['d5e194d5','Britches Level'],
-   ['3fd8ed64','Pauline Outfit IsGet'],['4f1b21d1','Helmet IsGet'],['0603ce26','Helmet IsRead'],
+   ['3fd8ed64','Pauline Outfit IsGet'],['46effa45','Pauline Outfit IsRead'],['a7d0c560','Pauline Outfit Level'],['4f1b21d1','Helmet IsGet'],['0603ce26','Helmet IsRead'],
    ['59384c45','Bananza Unlocked']].forEach(x=>add(x[0],x[1]));
 })();
 let locT='cp',locL='all',locQ='',locOnly=false;
@@ -989,8 +1051,11 @@ function renderLoc(){
   panel.append(bar);
   if(locT==='cp')panel.append(el('div',{class:'hint',text:'Checkpoints you have reached.'}));
   const head=el('div',{class:'cp head loc'+(locT==='gw'?' gw':'')},el('span',{text:'#'}),el('span',{text:'Name'}),el('span',{text:locT==='gw'?'Open':'Reached'}),locT==='gw'?el('span',{text:'Talked'}):el('span'));
+  const lCols=(locT==='gw'?['Open','Talked']:['Reached']).map(n=>({name:n,type:'bool',fns:[]}));
+  panel.append(bulkBar(lCols));
   panel.append(head);const host=el('div');panel.append(host);
   function draw(){
+    lCols.forEach(c=>c.fns.length=0);
     host.replaceChildren();let n=0;const s=locQ.toLowerCase();
     LOC[locT].forEach((r,i)=>{
       if(locL!=='all'&&r[1]!==locL)return;if(s&&!r[0].toLowerCase().includes(s))return;
@@ -998,7 +1063,7 @@ function renderLoc(){
       if(locOnly&&!es.some(e=>e.v))return;
       const row=el('div',{class:'cp loc'+(locT==='gw'?' gw':'')},el('span',{class:'idx',text:String(i)}),el('span',{},r[0],el('div',{class:'sub',text:layName(r[1])})));
       const u=()=>row.classList.toggle('mod',es.some(isMod));
-      es.forEach(e=>{const c=el('input',{type:'checkbox',class:'tgl',checked:!!e.v,'aria-label':r[0]});c.onchange=()=>{e.v=c.checked?1:0;u();updateChips()};row.append(c)});
+      es.forEach((e,k)=>{const c=el('input',{type:'checkbox',class:'tgl',checked:!!e.v,'aria-label':r[0]});c.onchange=()=>{e.v=c.checked?1:0;u();updateChips()};row.append(c);regBool(lCols[k],c)});
       if(es.length===1)row.append(el('span'));
       u();host.append(row);n++;
     });
